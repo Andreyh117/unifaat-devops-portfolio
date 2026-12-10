@@ -1,0 +1,36 @@
+name: Security Scan
+
+# Workflow de segurança separado do AI Review: vulnerabilidades nas dependências (npm audit).
+# A imagem Docker é verificada pelo scan on push do Amazon ECR (ver ecr-push.sh).
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'aula-09/technova-api/**'
+      - '.github/workflows/security-scan.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'aula-09/technova-api/**'
+      - '.github/workflows/security-scan.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencias:
+    name: Dependências (npm audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: aula-09/technova-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: aula-09/technova-api/package-lock.json
+      - name: npm audit (falha em high/critical nas dependências de produção)
+        run: npm audit --omit=dev --audit-level=high

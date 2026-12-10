@@ -1,0 +1,11 @@
+$ docker rmi (imagens locais removidas para forçar o pull do ECR)
+$ docker pull 012622847905.dkr.ecr.us-east-1.amazonaws.com/technova-api:latest
+012622847905.dkr.ecr.us-east-1.amazonaws.com/technova-api:latest
+$ docker pull 012622847905.dkr.ecr.us-east-1.amazonaws.com/technova-api:1.0.0
+012622847905.dkr.ecr.us-east-1.amazonaws.com/technova-api:1.0.0
+$ docker run -d -p 3901:3000 012622847905.dkr.ecr.us-east-1.amazonaws.com/technova-api:latest   # versão atual
+$ docker run -d -p 3902:3000 012622847905.dkr.ecr.us-east-1.amazonaws.com/technova-api:1.0.0    # rollback por tag
+$ curl localhost:3901/health
+{"status":"ok","timestamp":"2026-12-10T19:31:05.483Z","version":"1.1.0"}
+$ curl localhost:3902/health
+{"status":"ok","timestamp":"2026-12-10T19:31:05.507Z","version":"1.0.0"}

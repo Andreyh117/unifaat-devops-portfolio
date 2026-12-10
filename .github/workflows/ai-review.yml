@@ -1,0 +1,72 @@
+name: AI Review
+
+# Revisa o diff de todo PR para main, comenta o resultado e aplica o quality gate:
+# achado CRITICAL => job falha => PR bloqueado (com o check exigido na branch protection).
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  ai-review:
+    name: AI Review (quality gate)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout com histórico (necessário para o diff base...head)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Gerar o diff do PR
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff "$BASE_SHA...$HEAD_SHA" > pr.diff
+          echo "Arquivos alterados:"
+          git diff --name-only "$BASE_SHA...$HEAD_SHA"
+
+      - name: Analisar o diff
+        id: review
+        run: |
+          set +e
+          RESUMO=$(node aula-09/.github/scripts/ai-review.js pr.diff ai-review.md)
+          CODIGO=$?
+          set -e
+          echo "$RESUMO"
+          echo "resumo=$RESUMO" >> "$GITHUB_OUTPUT"
+          echo "codigo=$CODIGO" >> "$GITHUB_OUTPUT"
+          cat ai-review.md >> "$GITHUB_STEP_SUMMARY"
+          # 0 = sem CRITICAL, 1 = CRITICAL; qualquer outro código é erro do próprio script.
+          if [ "$CODIGO" -gt 1 ]; then exit "$CODIGO"; fi
+
+      - name: Comentar no PR (atualiza o comentário anterior em vez de duplicar)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync('ai-review.md', 'utf8');
+            const marcador = '<!-- ai-review-technova -->';
+            const { data: comentarios } = await github.rest.issues.listComments({
+              ...context.repo, issue_number: context.issue.number, per_page: 100,
+            });
+            const anterior = comentarios.find((c) => c.body.includes(marcador));
+            if (anterior) {
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: anterior.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
+            }
+
+      - name: Quality gate
+        if: steps.review.outputs.codigo == '1'
+        run: |
+          echo "::error::AI Review encontrou achado(s) CRITICAL: ${{ steps.review.outputs.resumo }}. Corrija antes do merge."
+          exit 1

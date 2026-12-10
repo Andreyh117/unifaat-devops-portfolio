@@ -1,0 +1,10 @@
+==> Garantindo o repositório ECR technova-api em us-east-1 (idempotente)...
+==> Login no ECR (012622847905.dkr.ecr.us-east-1.amazonaws.com)...
+==> Build multi-stage de /home/andreyh/Documentos/tf ale 2/portifolio/unifaat-devops-portfolio/aula-09/technova-api...
+==> Push das tags: sha-99d87ba latest 1.1.0 1.1 1
+==> Pronto! Imagens publicadas:
+    012622847905.dkr.ecr.us-east-1.amazonaws.com/technova-api:sha-99d87ba
+    012622847905.dkr.ecr.us-east-1.amazonaws.com/technova-api:latest
+    012622847905.dkr.ecr.us-east-1.amazonaws.com/technova-api:1.1.0
+    012622847905.dkr.ecr.us-east-1.amazonaws.com/technova-api:1.1
+    012622847905.dkr.ecr.us-east-1.amazonaws.com/technova-api:1

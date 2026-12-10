@@ -1,0 +1,18 @@
+$ aws ecr describe-image-scan-findings (contagem por severidade, scan on push)
+1.0.0  {"HIGH":27,"MEDIUM":8,"LOW":2,"CRITICAL":4}
+1.1.0  {"HIGH":27,"MEDIUM":8,"LOW":2,"CRITICAL":4}
+1.2.0  {} (scan COMPLETE, 0 achados)
+1.2.1  {} (scan COMPLETE, 0 achados)
+
+$ aws ecr describe-images --repository-name technova-api
+------------------------------------------------------------------------------------------------
+|                                        DescribeImages                                        |
++----------+------------------------------------+-------+--------------------------------------+
+|   bytes  |             pushedAt               | scan  |                tags                  |
++----------+------------------------------------+-------+--------------------------------------+
+|  49139515|  2026-12-10T16:29:46.019000-03:00  |   —   |  1.0.0, 1.0, sha-f21c3cc             |
+|  49139268|  2026-12-10T16:30:41.297000-03:00  |   —   |  1.1, 1.1.0, sha-4acc63a             |
+|  52942273|  2026-12-10T16:33:42.917000-03:00  |   —   |  sha-eb538ef, 1.2.0                  |
+|  52982863|  2026-12-10T16:42:17.474000-03:00  |   —   |  1.2.1, latest, sha-37ad2e4, 1, 1.2  |
++----------+------------------------------------+-------+--------------------------------------+
+(A coluna scan do describe-images vem vazia no Learner Lab; o status COMPLETE é o de describe-image-scan-findings.)

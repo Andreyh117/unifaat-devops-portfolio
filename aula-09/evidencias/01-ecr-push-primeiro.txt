@@ -1,0 +1,14 @@
+==> Garantindo o repositório ECR technova-api em us-east-1 (idempotente)...
+    repositório criado
+==> Login no ECR (012622847905.dkr.ecr.us-east-1.amazonaws.com)...
+WARNING! Your credentials are stored unencrypted in '/home/andreyh/.docker/config.json'.
+Configure a credential helper to remove this warning. See
+https://docs.docker.com/go/credential-store/
+Login Succeeded
+==> Build multi-stage de /home/andreyh/Documentos/tf ale 2/portifolio/unifaat-devops-portfolio/aula-09/technova-api...
+==> Push das tags: sha-f21c3cc latest
+012622847905.dkr.ecr.us-east-1.amazonaws.com/technova-api:sha-f21c3cc
+012622847905.dkr.ecr.us-east-1.amazonaws.com/technova-api:latest
+==> Pronto! Imagens publicadas:
+    012622847905.dkr.ecr.us-east-1.amazonaws.com/technova-api:sha-f21c3cc
+    012622847905.dkr.ecr.us-east-1.amazonaws.com/technova-api:latest
