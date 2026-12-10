@@ -1,0 +1,202 @@
+name: CD — TechNova API (aula 10)
+
+# Continuous Deployment: push na main -> lint -> test -> build/push no ECR -> deploy Recreate na EC2.
+# Rollback: Actions -> "CD — TechNova API (aula 10)" -> Run workflow, informando a tag (ex.: 1.2.1).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'aula-10/technova-api/**'
+      - '.github/workflows/cd.yml'
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Tag já publicada no ECR para (re)deploy/rollback, ex.: 1.2.1 ou sha-abc1234. Vazio = build do commit atual.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write   # comentário de deploy no commit (notificação)
+
+# Deploys em fila, nunca em paralelo nem cancelados no meio.
+concurrency:
+  group: cd-aula10
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: technova-api
+  APP_DIR: aula-10/technova-api
+  INSTANCE_NAME: technova-aula10-api
+  CONTAINER: technova-api
+
+jobs:
+  lint:
+    name: Lint
+    if: inputs.image_tag == ''
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.APP_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: aula-10/technova-api/package-lock.json
+      - run: npm ci
+      - run: npm run lint -- --max-warnings=0
+
+  test:
+    name: Test
+    if: inputs.image_tag == ''
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.APP_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: aula-10/technova-api/package-lock.json
+      - run: npm ci
+      - run: npm run test:ci
+
+  build-push:
+    name: Build & Push (ECR)
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tags.outputs.sha_tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Credenciais AWS (sessão do Learner Lab)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login no Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Tags
+        id: tags
+        run: echo "sha_tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Build multi-stage e push (sha + latest)
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}
+          SHA_TAG: ${{ steps.tags.outputs.sha_tag }}
+        run: |
+          docker build --provenance=false \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$IMAGE:$SHA_TAG" -t "$IMAGE:latest" "$APP_DIR"
+          docker push "$IMAGE:$SHA_TAG"
+          docker push "$IMAGE:latest"
+          echo "Publicado: $IMAGE:$SHA_TAG e $IMAGE:latest" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy (Recreate) + health check
+    needs: build-push
+    # Roda depois do build, ou sozinho num rollback manual (lint/test/build pulados).
+    if: always() && (needs.build-push.result == 'success' || inputs.image_tag != '')
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.alvo.outputs.url }}
+    steps:
+      - name: Credenciais AWS (sessão do Learner Lab)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Localizar a EC2 e a imagem
+        id: alvo
+        env:
+          TAG: ${{ inputs.image_tag || needs.build-push.outputs.tag }}
+        run: |
+          IP=$(aws ec2 describe-instances \
+            --filters "Name=tag:Name,Values=$INSTANCE_NAME" "Name=instance-state-name,Values=running" \
+            --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
+          if [ -z "$IP" ] || [ "$IP" = "None" ]; then
+            echo "::error::EC2 $INSTANCE_NAME não encontrada. Rode o Terraform Apply."
+            exit 1
+          fi
+          REGISTRY="$(aws sts get-caller-identity --query Account --output text).dkr.ecr.$AWS_REGION.amazonaws.com"
+          aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$TAG" >/dev/null \
+            || { echo "::error::Tag $TAG não existe no ECR"; exit 1; }
+          {
+            echo "ip=$IP"
+            echo "url=http://$IP:3000/health"
+            echo "registry=$REGISTRY"
+            echo "image=$REGISTRY/$ECR_REPOSITORY:$TAG"
+            echo "tag=$TAG"
+          } >> "$GITHUB_OUTPUT"
+          echo "Deploy de $REGISTRY/$ECR_REPOSITORY:$TAG em $IP"
+
+      - name: Deploy Recreate via SSH (login ECR -> pull -> stop -> rm -> run)
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          REGISTRY: ${{ steps.alvo.outputs.registry }}
+          IMAGE: ${{ steps.alvo.outputs.image }}
+          COMMIT: ${{ github.sha }}
+        with:
+          host: ${{ steps.alvo.outputs.ip }}
+          username: ec2-user
+          key: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
+          envs: REGISTRY,IMAGE,COMMIT,AWS_REGION,CONTAINER
+          script: |
+            set -euo pipefail
+            # A EC2 usa a role do LabInstanceProfile: nenhuma credencial é copiada para ela.
+            aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$REGISTRY"
+            docker pull "$IMAGE"
+            docker stop "$CONTAINER" 2>/dev/null || true
+            docker rm "$CONTAINER" 2>/dev/null || true
+            docker run -d --name "$CONTAINER" --restart unless-stopped -p 3000:3000 \
+              -e APP_COMMIT="$COMMIT" -e APP_IMAGE="$IMAGE" "$IMAGE"
+            docker image prune -f >/dev/null
+            docker ps --filter "name=$CONTAINER" --format '{{.Names}} {{.Image}} {{.Status}}'
+
+      - name: Health check pós-deploy (com retry)
+        env:
+          URL: ${{ steps.alvo.outputs.url }}
+        run: |
+          for i in $(seq 1 12); do
+            if RESPOSTA=$(curl -fsS --max-time 5 "$URL"); then
+              echo "Health check OK na tentativa $i: $RESPOSTA"
+              echo "Health check OK: \`$RESPOSTA\`" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Tentativa $i/12 falhou; aguardando 5s"
+            sleep 5
+          done
+          echo "::error::A API não respondeu em $URL após o deploy"
+          exit 1
+
+      - name: Notificar o deploy no commit
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          RESULTADO: ${{ job.status }}
+          IMAGEM: ${{ steps.alvo.outputs.image }}
+          URL: ${{ steps.alvo.outputs.url }}
+        with:
+          script: |
+            const { RESULTADO, IMAGEM, URL } = process.env;
+            const icone = RESULTADO === 'success' ? '🚀' : '❌';
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            await github.rest.repos.createCommitComment({
+              ...context.repo,
+              commit_sha: context.sha,
+              body: `${icone} **Deploy ${RESULTADO}** da TechNova API (aula 10)\n\n- Imagem: \`${IMAGEM}\`\n- Health: ${URL}\n- [Execução](${run})`,
+            });
