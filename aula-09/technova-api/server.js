@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const { version } = require('./package.json');
 
 const app = express();
 
@@ -11,7 +12,7 @@ app.get('/health', (req, res) => {
   res.status(200).json({
     status: 'ok',
     timestamp: new Date().toISOString(),
-    version: process.env.npm_package_version || '1.0.0'
+    version
   });
 });
 
