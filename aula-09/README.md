@@ -37,4 +37,13 @@ git diff main...HEAD > pr.diff && node aula-09/.github/scripts/ai-review.js pr.d
 
 ## Evidências
 
-As saídas reais estão em [`evidencias/`](evidencias/) e as imagens em [`screenshots/`](screenshots/).
+| Evidência | Onde |
+|---|---|
+| Repositório `technova-api` no console do ECR com as tags sha, latest e semver | [screenshots/ecr-console.png](screenshots/ecr-console.png) |
+| `ecr-push.sh` concluído e rollback por tag (pull de `1.0.0` do ECR) | [screenshots/ecr-push-ok.png](screenshots/ecr-push-ok.png) · [evidencias/](evidencias/) |
+| Scan on push: 4 CRITICAL e 27 HIGH na 1.1.0 → 0 na 1.2.0/1.2.1 | [evidencias/06-scan-e-imagens.txt](evidencias/06-scan-e-imagens.txt) |
+| Comentário do AI review com achados | [PR #6](https://github.com/Andreyh117/unifaat-devops-portfolio/pull/6) · [screenshots/ai-review-comment.png](screenshots/ai-review-comment.png) |
+| Quality gate bloqueando o PR (check obrigatório na `main`) | [run 48632151968](https://github.com/Andreyh117/unifaat-devops-portfolio/actions/runs/48632151968) · [screenshots/quality-gate-block.png](screenshots/quality-gate-block.png) |
+| AI review aprovando (só 1 WARNING) e security scan verde | [PR #5](https://github.com/Andreyh117/unifaat-devops-portfolio/pull/5) |
+
+O PR #6 continua **aberto de propósito**: é o PR com problemas intencionais que o gate bloqueia.
