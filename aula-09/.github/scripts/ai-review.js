@@ -34,8 +34,9 @@ const REGRAS = [
   {
     id: 'secret-hardcoded',
     severidade: CRITICAL,
-    // \w* nas pontas: pega também dbPassword, JWT_SECRET, githubToken etc.
-    padrao: /\w*(password|passwd|pwd|secret|api[_-]?key|access[_-]?key|token)\w*["']?\s*[:=]\s*["'][^"'\s]{4,}["']/i,
+    // A palavra-chave pode ter prefixo (dbPassword, JWT_SECRET, githubToken), mas precisa
+    // TERMINAR o identificador: http_tokens = "required" e "js-tokens" não são segredos.
+    padrao: /\w*(password|passwd|pwd|secret|api[_-]?key|access[_-]?key|token)["']?\s*[:=]\s*["'][^"'\s]{4,}["']/i,
     mensagem: 'Possível secret/credencial hardcoded',
     sugestao: 'Ler de variável de ambiente ou GitHub Secrets (process.env.NOME).',
   },

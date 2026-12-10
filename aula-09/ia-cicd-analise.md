@@ -132,6 +132,12 @@ automatizado **antecede** o humano, mas não o substitui.
   secret, ampliada para pegar `dbPassword`, passou a casar com `"js-tokens": "^4.0.0"` do
   `package-lock.json`, e o script acusou a si mesmo por conter o texto `eval(` nas
   mensagens. A correção foi excluir lock files e o próprio script.
+- **Falso positivo real em produção (PR #7, aula 10):** mesmo depois disso, a regra de
+  secret bloqueou um PR de Terraform por causa de `http_tokens = "required"` (IMDSv2 da
+  EC2). `\w*token\w*` casava com qualquer identificador que *contivesse* "token". A regra
+  passou a exigir que a palavra-chave **termine** o identificador (`dbPassword`,
+  `JWT_SECRET` e `githubToken` continuam detectados). É o tipo de caso que só aparece
+  quando o review roda em código real de outra natureza (HCL, não JS).
 - **Falso negativo real:** a primeira versão da regra de secret não pegava
   `const dbPassword = "..."`, porque `\bpassword` não casa dentro de `dbPassword`. O teste
   com um diff de exemplo revelou isso antes do primeiro PR.
