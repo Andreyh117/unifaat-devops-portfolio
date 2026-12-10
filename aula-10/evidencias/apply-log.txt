@@ -1,0 +1,12 @@
+aws_key_pair.deploy: Creation complete after 0s [id=technova-aula10-deploy]
+module.vpc.aws_vpc.this: Creation complete after 12s [id=vpc-01c14d87f209390f7]
+module.vpc.aws_internet_gateway.this: Creation complete after 0s [id=igw-04529ad928972168f]
+module.vpc.aws_route_table.public: Creation complete after 1s [id=rtb-0b33909e67954dfb7]
+module.api_sg.aws_security_group.this: Creation complete after 3s [id=sg-0e483670905f20fc1]
+module.vpc.aws_subnet.this["public-1"]: Creation complete after 11s [id=subnet-020ed39008f012d1a]
+module.vpc.aws_route_table_association.public["public-1"]: Creation complete after 0s [id=rtbassoc-01d16da63fa2bd279]
+module.api_server.aws_instance.this: Creation complete after 13s [id=i-0a1cb9410b86cb42d]
+Apply complete! Resources: 8 added, 0 changed, 0 destroyed.
+api_url = "http://54.160.59.79:3000"
+instance_id = "i-0a1cb9410b86cb42d"
+public_ip = "54.160.59.79"

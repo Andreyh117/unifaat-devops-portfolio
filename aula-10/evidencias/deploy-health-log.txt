@@ -1,0 +1,4 @@
+Deploy de 012622847905.dkr.ecr.us-east-1.amazonaws.com/technova-api:sha-1d6ddae em 54.160.59.79
+Login Succeeded
+technova-api 012622847905.dkr.ecr.us-east-1.amazonaws.com/technova-api:sha-1d6ddae Up Less than a second (health: starting)
+Health check OK na tentativa 2: {"status":"ok","timestamp":"2026-12-10T20:07:29.570Z","version":"1.3.1","commit":"1d6ddae5c5840e97d4952e287494fdca977feedf"}

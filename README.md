@@ -22,6 +22,8 @@ Aqui documento minha evolução desde os fundamentos de Git e Docker até pipeli
 - `aula-05/` — RDS e Remote State (S3 + DynamoDB)
 - `aula-06/` — Terraform Modules (dev e staging)
 - `aula-08/` — CI com GitHub Actions (lint → test → build)
+- `aula-09/` — Amazon ECR (tags sha/latest/semver, scan) e AI review com quality gate
+- `aula-10/` — Terraform GitOps (plan no PR, apply no merge) e CD com deploy na EC2
 
 ## Aprendizados
 
