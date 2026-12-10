@@ -97,6 +97,7 @@ jobs:
         run: |
           docker build --provenance=false \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --build-arg APP_COMMIT="$GITHUB_SHA" \
             -t "$IMAGE:$SHA_TAG" -t "$IMAGE:latest" "$APP_DIR"
           docker push "$IMAGE:$SHA_TAG"
           docker push "$IMAGE:latest"
@@ -149,12 +150,11 @@ jobs:
         env:
           REGISTRY: ${{ steps.alvo.outputs.registry }}
           IMAGE: ${{ steps.alvo.outputs.image }}
-          COMMIT: ${{ github.sha }}
         with:
           host: ${{ steps.alvo.outputs.ip }}
           username: ec2-user
           key: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
-          envs: REGISTRY,IMAGE,COMMIT,AWS_REGION,CONTAINER
+          envs: REGISTRY,IMAGE,AWS_REGION,CONTAINER
           script: |
             set -euo pipefail
             # A EC2 usa a role do LabInstanceProfile: nenhuma credencial é copiada para ela.
@@ -163,7 +163,7 @@ jobs:
             docker stop "$CONTAINER" 2>/dev/null || true
             docker rm "$CONTAINER" 2>/dev/null || true
             docker run -d --name "$CONTAINER" --restart unless-stopped -p 3000:3000 \
-              -e APP_COMMIT="$COMMIT" -e APP_IMAGE="$IMAGE" "$IMAGE"
+              -e APP_IMAGE="$IMAGE" "$IMAGE"
             docker image prune -f >/dev/null
             docker ps --filter "name=$CONTAINER" --format '{{.Names}} {{.Image}} {{.Status}}'
 

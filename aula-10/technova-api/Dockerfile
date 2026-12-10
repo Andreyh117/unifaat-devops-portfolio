@@ -14,6 +14,10 @@ FROM node:20-alpine AS runtime
 LABEL org.opencontainers.image.source="https://github.com/Andreyh117/unifaat-devops-portfolio"
 LABEL org.opencontainers.image.description="TechNova API - Sistema de gestão de pedidos"
 ENV NODE_ENV=production
+# Commit gravado NA imagem no build: um rollback para sha-antigo continua reportando
+# no /health o commit daquela imagem, e não o commit atual da main.
+ARG APP_COMMIT=local
+ENV APP_COMMIT=$APP_COMMIT
 WORKDIR /app
 # A imagem node:20-alpine não é mais reconstruída (Node 20 saiu de suporte em 04/2026) e
 # traz openssl/zlib/musl/busybox com CVEs já corrigidas no Alpine: atualiza no build.
