@@ -41,7 +41,9 @@ aws ecr get-login-password --region "$REGION" \
   | docker login --username AWS --password-stdin "$REGISTRY"
 
 echo "==> Build multi-stage de $CONTEXTO..."
-docker build -t "$REPO:local" "$CONTEXTO"
+# --provenance=false: publica um manifesto único. Com o padrão do BuildKit, o ECR recebe
+# um image index com atestações (aparecem como imagens <untagged>) e o scan básico não roda.
+docker build --provenance=false -t "$REPO:local" "$CONTEXTO"
 
 echo "==> Push das tags: ${TAGS[*]}"
 for TAG in "${TAGS[@]}"; do
