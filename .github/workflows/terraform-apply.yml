@@ -1,0 +1,64 @@
+name: Terraform Apply
+
+# GitOps (aula 10): o merge na main é a aprovação. Nenhum humano roda terraform apply.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'aula-10/terraform/**'
+      - '.github/workflows/terraform-apply.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Dois applies nunca rodam ao mesmo tempo (o state também tem lock no S3).
+concurrency:
+  group: terraform-aula10
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  TF_WORKING_DIR: aula-10/terraform
+
+jobs:
+  apply:
+    name: Terraform Apply
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.TF_WORKING_DIR }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Credenciais AWS (sessão do Learner Lab)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.16.2
+          terraform_wrapper: false
+
+      - name: terraform init
+        run: terraform init -input=false -no-color
+
+      - name: terraform apply
+        run: terraform apply -auto-approve -input=false -no-color -lock-timeout=120s
+
+      - name: Outputs
+        run: |
+          terraform output -no-color
+          {
+            echo "### Terraform Apply concluído"
+            echo
+            echo '```'
+            terraform output -no-color
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

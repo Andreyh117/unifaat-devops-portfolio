@@ -1,0 +1,47 @@
+name: Terraform Destroy
+
+# Destroy separado, só manual e com confirmação digitada (bônus da aula 10).
+on:
+  workflow_dispatch:
+    inputs:
+      confirmacao:
+        description: 'Digite destroy-aula10 para confirmar a destruição da infra da aula 10'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-aula10
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  TF_WORKING_DIR: aula-10/terraform
+
+jobs:
+  destroy:
+    name: Terraform Destroy
+    if: inputs.confirmacao == 'destroy-aula10'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.TF_WORKING_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Credenciais AWS (sessão do Learner Lab)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.16.2
+          terraform_wrapper: false
+
+      - run: terraform init -input=false -no-color
+      - run: terraform destroy -auto-approve -input=false -no-color -lock-timeout=120s
