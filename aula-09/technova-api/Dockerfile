@@ -15,6 +15,9 @@ LABEL org.opencontainers.image.source="https://github.com/Andreyh117/unifaat-dev
 LABEL org.opencontainers.image.description="TechNova API - Sistema de gestão de pedidos"
 ENV NODE_ENV=production
 WORKDIR /app
+# A imagem node:20-alpine não é mais reconstruída (Node 20 saiu de suporte em 04/2026) e
+# traz openssl/zlib/musl/busybox com CVEs já corrigidas no Alpine: atualiza no build.
+RUN apk upgrade --no-cache
 RUN addgroup -g 1001 -S nodejs && adduser -S technova -u 1001 -G nodejs
 COPY --from=builder --chown=technova:nodejs /app/node_modules ./node_modules
 COPY --chown=technova:nodejs package.json server.js ./
