@@ -33,12 +33,12 @@ guardar um token de outro serviço na instância. Por isso o ECR é a escolha na
 | `1.2.0`, `1.2`, `1` | Quando o HEAD tem a git tag `v1.2.0` | Comunicação de release: `1.2` recebe correções, `1` recebe a última versão compatível. |
 
 O semver vem **da git tag**, não de um número digitado no script. Assim a versão da
-imagem e a do código não divergem. Publicado de fato: `1.0.0`, `1.1.0` e `1.2.0`, e as
+imagem e a do código não divergem. Publicado de fato: `1.0.0`, `1.1.0`, `1.2.0` e `1.2.1`, e as
 tags móveis `1.2` e `1` acompanharam a última release.
 
 **Rollback por tag (executado):** com as imagens locais removidas, `docker pull` de
 `latest` e de `1.0.0` direto do ECR. O `/health` de cada container respondeu a sua versão
-(`1.2.0` e `1.0.0`). Voltar uma versão é só trocar a tag no `docker run`.
+(`1.1.0`, que era a `latest` naquele momento, e `1.0.0`). Voltar uma versão é só trocar a tag no `docker run`.
 
 **Duas lições reais desta aula:**
 
