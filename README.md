@@ -1,5 +1,7 @@
 # Portfólio DevOps — UniFAAT 2026-2
 
+[![CI Aula 08](https://github.com/Andreyh117/unifaat-devops-portfolio/actions/workflows/ci-aula08.yml/badge.svg?branch=main)](https://github.com/Andreyh117/unifaat-devops-portfolio/actions/workflows/ci-aula08.yml)
+
 **Aluno:** Andreyh Rodrigues de Souza
 **RA:** 6325231
 **Disciplina:** DevOps — Centro Universitário UniFAAT
@@ -14,6 +16,12 @@ Aqui documento minha evolução desde os fundamentos de Git e Docker até pipeli
 ## Estrutura
 
 - `aula-01/` — Fundamentos de Git e Docker
+- `aula-02/` — Docker Compose (API + PostgreSQL + Redis) e IA como copiloto
+- `aula-03/` — Terraform + IAM
+- `aula-04/` — VPC + EC2 Multi-AZ
+- `aula-05/` — RDS e Remote State (S3 + DynamoDB)
+- `aula-06/` — Terraform Modules (dev e staging)
+- `aula-08/` — CI com GitHub Actions (lint → test → build)
 
 ## Aprendizados
 
