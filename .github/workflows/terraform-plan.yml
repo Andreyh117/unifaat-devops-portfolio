@@ -1,0 +1,133 @@
+name: Terraform Plan
+
+# GitOps (aula 10): todo PR que muda a infra recebe o plan como comentário.
+# O PR só pode ser mergeado com fmt, validate e plan válidos.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'aula-10/terraform/**'
+      - '.github/workflows/terraform-plan.yml'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: terraform-plan-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  AWS_REGION: us-east-1
+  TF_WORKING_DIR: aula-10/terraform
+
+jobs:
+  plan:
+    name: Terraform Plan
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.TF_WORKING_DIR }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Credenciais AWS (sessão do Learner Lab)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.16.2
+          terraform_wrapper: false
+
+      - name: terraform fmt -check
+        id: fmt
+        run: terraform fmt -check -recursive -diff
+        continue-on-error: true
+
+      - name: terraform init
+        id: init
+        run: terraform init -input=false -no-color
+
+      - name: terraform validate
+        id: validate
+        run: terraform validate -no-color
+
+      - name: terraform plan
+        id: plan
+        run: |
+          set +e
+          terraform plan -input=false -no-color -lock-timeout=120s -out=tfplan > plan.txt 2>&1
+          CODIGO=$?
+          set -e
+          cat plan.txt
+          echo "codigo=$CODIGO" >> "$GITHUB_OUTPUT"
+          if [ "$CODIGO" -eq 0 ]; then
+            # Conta recursos que seriam destruídos (inclui substituições).
+            DESTROI=$(terraform show -json tfplan | jq '[.resource_changes[]? | select(.change.actions | index("delete"))] | length')
+            echo "destroi=$DESTROI" >> "$GITHUB_OUTPUT"
+            terraform show -no-color tfplan > plan.txt
+          else
+            echo "destroi=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Comentar o plan no PR (atualiza o comentário anterior)
+        uses: actions/github-script@v7
+        env:
+          FMT: ${{ steps.fmt.outcome }}
+          VALIDATE: ${{ steps.validate.outcome }}
+          PLAN_CODIGO: ${{ steps.plan.outputs.codigo }}
+          DESTROI: ${{ steps.plan.outputs.destroi }}
+          PLAN_PATH: ${{ env.TF_WORKING_DIR }}/plan.txt
+        with:
+          script: |
+            const fs = require('fs');
+            const { FMT, VALIDATE, PLAN_CODIGO, DESTROI, PLAN_PATH } = process.env;
+            let plan = fs.readFileSync(PLAN_PATH, 'utf8');
+            const resumo = (plan.match(/^(Plan:.*|No changes\..*)$/m) || ['(sem resumo)'])[0];
+            if (plan.length > 60000) plan = plan.slice(0, 60000) + '\n... (plan truncado; veja o log da execução)';
+            const ok = (v) => (v === 'success' ? '✅' : '❌');
+            const marcador = '<!-- terraform-plan-aula10 -->';
+            const url = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const linhas = [
+              marcador,
+              '## Terraform Plan — aula-10/terraform',
+              '',
+              '| Etapa | Resultado |',
+              '|---|---|',
+              `| \`terraform fmt -check\` | ${ok(FMT)} ${FMT} |`,
+              `| \`terraform validate\` | ${ok(VALIDATE)} ${VALIDATE} |`,
+              `| \`terraform plan\` | ${PLAN_CODIGO === '0' ? '✅' : '❌'} ${resumo} |`,
+              '',
+            ];
+            if (Number(DESTROI) > 0) {
+              linhas.push(`> ⚠️ **Este plan destrói ou substitui ${DESTROI} recurso(s).** O merge exige o label \`allow-destroy\` no PR.`, '');
+            }
+            linhas.push('<details><summary>Plan completo</summary>', '', '```hcl', plan.trim(), '```', '</details>', '',
+              `Commit \`${context.payload.pull_request.head.sha.slice(0, 7)}\` · [execução](${url}) · apply automático após o merge na \`main\`.`);
+            const body = linhas.join('\n');
+            const { data: comentarios } = await github.rest.issues.listComments({ ...context.repo, issue_number: context.issue.number, per_page: 100 });
+            const anterior = comentarios.find((c) => c.body.includes(marcador));
+            if (anterior) {
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: anterior.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
+            }
+
+      - name: Falhar se fmt ou plan falharam
+        if: steps.fmt.outcome != 'success' || steps.plan.outputs.codigo != '0'
+        run: |
+          echo "::error::fmt=${{ steps.fmt.outcome }} plan=${{ steps.plan.outputs.codigo }}"
+          exit 1
+
+      - name: Exigir aprovação extra para destroy
+        if: steps.plan.outputs.destroi != '0' && !contains(github.event.pull_request.labels.*.name, 'allow-destroy')
+        run: |
+          echo "::error::O plan destrói ${{ steps.plan.outputs.destroi }} recurso(s). Adicione o label allow-destroy ao PR para confirmar."
+          exit 1
