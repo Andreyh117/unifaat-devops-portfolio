@@ -40,3 +40,5 @@
 | Health check no log (deploy e rollback) | runs 48635987177 e 48635443396 | [health-check-pass.png](screenshots/health-check-pass.png) |
 
 Os logs textuais estão em [`evidencias/`](evidencias/).
+
+> **Estado atual:** a infraestrutura foi destruída em 10/12/2026 pelo workflow `terraform-destroy.yml` ([run 48636797025](https://github.com/Andreyh117/unifaat-devops-portfolio/actions/runs/48636797025), `Destroy complete! Resources: 8 destroyed.`), depois da coleta das evidências. Para recriá-la, basta rodar o Terraform Apply (`workflow_dispatch`) com os secrets da sessão atual do Lab.
