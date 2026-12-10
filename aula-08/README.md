@@ -46,3 +46,14 @@ docker run --rm -p 3000:3000 technova-api:local   # curl localhost:3000/health
 ## Respostas do TA
 
 [`RESPOSTAS.md`](RESPOSTAS.md)
+
+## Evidências
+
+| Evidência | Execução / arquivo |
+|---|---|
+| Pipeline verde no `main` (push do merge) | [run 48628051405](https://github.com/Andreyh117/unifaat-devops-portfolio/actions/runs/48628051405) · [screenshot](screenshots/screenshot-pipeline-passing.png) |
+| Pipeline falhando (aspas duplas em `server.js`, commit `39f8a07`): lint ❌, test e build *skipped* | [run 48627431681](https://github.com/Andreyh117/unifaat-devops-portfolio/actions/runs/48627431681) · [screenshot](screenshots/screenshot-pipeline-failing.png) |
+| Correção (commit `4ec58ec`) e pipeline verde no PR | [run 48627721578](https://github.com/Andreyh117/unifaat-devops-portfolio/actions/runs/48627721578) |
+| Comentário automático no PR (B3), atualizado a cada push | [PR #4](https://github.com/Andreyh117/unifaat-devops-portfolio/pull/4) · [screenshot](screenshots/screenshot-pr-comment.png) |
+| Secret `AWS_REGION` configurado e mascarado no log | [screenshot](screenshots/screenshot-secrets-configured.png), gerado com `gh secret list` e o log da run, porque a tela de Settings exige login |
+| Cache hit (B2) | Log da run 48627721578: `Cache restored from key: node-cache-Linux-x64-npm-a3012a9b…` nos jobs de lint e nos dois testes |
