@@ -1,0 +1,16 @@
+=== Iniciando serviços ===
+=== Verificando health checks ===
+{"status":"ok","service":"technova-api","timestamp":"2026-12-11T01:17:46.805Z","version":"2.0.0","commit":"local"}
+{"status":"healthy","service":"technova-notifications","version":"1.0.0","commit":"local","timestamp":"2026-12-11T01:17:46.831Z","uptime":10.313739624}
+=== Rodando testes E2E ===
+PASS ./order-notification.e2e.test.js
+  E2E: Fluxo Pedido → Notificação
+    ✓ deve disparar notificação ao criar pedido (186 ms)
+    ✓ deve registrar uma notificação para cada pedido diferente (71 ms)
+    ✓ health checks de ambos os serviços devem responder (12 ms)
+Test Suites: 1 passed, 1 total
+Tests:       3 passed, 3 total
+Snapshots:   0 total
+Time:        0.798 s
+Ran all test suites.
+=== Parando serviços ===

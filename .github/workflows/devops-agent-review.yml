@@ -1,0 +1,102 @@
+name: DevOps Agent — PR Review
+
+# Invoca o DevOps Guardian (Bedrock Agent) em cada PR. Sem agente configurado ou com o Bedrock
+# indisponível (caso do Learner Lab), usa o fallback local: a mesma Lambda analyze_pr.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: agent-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  agent-review:
+    name: "AI Code Review (DevOps Guardian)"
+    runs-on: ubuntu-latest
+    env:
+      HAS_AGENT: ${{ secrets.BEDROCK_AGENT_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar dependências
+        run: pip install --quiet boto3
+
+      - name: Obter diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff "$BASE...$HEAD" > /tmp/pr_diff.txt
+          echo "Diff size: $(wc -c < /tmp/pr_diff.txt) bytes"
+
+      - name: Configurar AWS (sessão do Learner Lab)
+        if: ${{ env.HAS_AGENT == 'true' }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: Invocar Bedrock Agent (com fallback local)
+        env:
+          AGENT_ID: ${{ secrets.BEDROCK_AGENT_ID }}
+          AGENT_ALIAS: ${{ secrets.BEDROCK_AGENT_ALIAS_ID }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          python - <<'PY'
+          import importlib.util, json, os, uuid
+
+          diff = open('/tmp/pr_diff.txt', encoding='utf-8', errors='replace').read()
+          pr_title = os.environ.get('PR_TITLE', '')
+          review, modo = None, ''
+
+          if os.environ.get('AGENT_ID'):
+              try:
+                  import boto3
+                  client = boto3.client('bedrock-agent-runtime')
+                  resp = client.invoke_agent(
+                      agentId=os.environ['AGENT_ID'], agentAliasId=os.environ['AGENT_ALIAS'],
+                      sessionId=str(uuid.uuid4()),
+                      inputText=f"Analise este PR '{pr_title}':\n{diff[:50000]}")
+                  review = ''.join(e['chunk']['bytes'].decode() for e in resp['completion'] if 'chunk' in e)
+                  modo = 'Bedrock Agent (Claude 3 Haiku)'
+              except Exception as e:  # noqa: BLE001
+                  modo = f'fallback local — Bedrock indisponível ({type(e).__name__})'
+          else:
+              modo = 'fallback local — agente Bedrock não configurado (Learner Lab sem acesso ao Bedrock)'
+
+          if review is None:
+              spec = importlib.util.spec_from_file_location('analyze_pr', 'aula-14/bedrock-agent/lambdas/analyze_pr/handler.py')
+              mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+              result = mod.analyze(diff, pr_title)
+              review = mod.to_markdown(result)
+              json.dump(result, open('/tmp/review.json', 'w'), ensure_ascii=False)
+
+          open('/tmp/review.md', 'w').write(f"_Modo: {modo}_\n\n{review}")
+          print(review)
+          PY
+
+      - name: Comentar no PR (atualiza o comentário anterior)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- devops-guardian -->';
+            const body = `${marker}\n## 🤖 DevOps Agent Review\n\n${fs.readFileSync('/tmp/review.md', 'utf8')}`;
+            const { data: comments } = await github.rest.issues.listComments({ ...context.repo, issue_number: context.issue.number });
+            const old = comments.find(c => c.body.includes(marker));
+            if (old) await github.rest.issues.updateComment({ ...context.repo, comment_id: old.id, body });
+            else await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });

@@ -1,0 +1,32 @@
+### Setup
+api: {"status":"ok","service":"technova-api","timestamp":"2026-12-11T01:32:12.904Z","version":"2.0.0","commit":"local"}
+notifications: {"status":"healthy","service":"technova-notifications","version":"1.0.0","commit":"local","timestamp":"2026-12-11T01:32:12.917Z","uptime":5.913823415}
+
+### Experimento 1 — Container Kill + Recovery (hipótese: RTO < 30 s)
+Restart policy: unless-stopped
+1a) docker kill (SIGKILL pelo daemon)
+  Hora da falha: 22:32:13.082
+  Estado 3 s depois: exited (restarts=0)
+  -> Não voltou sozinho: o Docker trata 'docker kill' como parada manual e a policy
+     unless-stopped NÃO reinicia. Recuperação exige ação humana:
+  'docker compose start' até HTTP 200: 626 ms
+1b) crash real do processo (kill -9 no PID 1 dentro do container = OOM/exceção fatal)
+  Hora da falha: 22:32:17.060
+  Hora da recuperação: 22:32:17.192
+  RTO (crash do processo -> HTTP 200): 132 ms  | restarts=0
+
+### Experimento 2 — Degradação Graceful (notifications parado)
+  notifications /health: HTTP 000
+  POST /orders -> {"id":"order-1796952747578-rwixri","product":"Teste Resilience","quantity":1,"customerEmail":"cliente@technova.com","status":"created","createdAt":"2026-12-11T01:32:27.578Z","notificationSent":false}
+HTTP 201 em 2.021630s
+  GET /orders (pedido gravado?): Teste Resilience
+  notifications restaurado em 263 ms
+  POST /orders após restaurar -> {"id":"order-1796952750278-ce9mey","product":"Pos restauracao","quantity":1,"customerEmail":"cliente@technova.com","status":"created","createdAt":"2026-12-11T01:32:30.278Z","notificationSent":true}
+
+### Experimento 3 — Full System Kill + Recovery (hipótese: RTO < 60 s)
+  Kill: 22:32:30.335
+  RECOVERED: 22:32:31.690
+  notifications 200 em 1109 ms | api 200 em 1355 ms | primeiro: technova-notifications
+  RTO total: 1355 ms
+
+### Estado final

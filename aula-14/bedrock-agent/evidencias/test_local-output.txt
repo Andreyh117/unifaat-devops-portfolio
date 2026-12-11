@@ -1,0 +1,52 @@
+$ cd aula-14/bedrock-agent && python test_local.py
+=== Teste 1: Analyze PR (diff com problemas) ===
+  Findings: 7 | Risco: high | Recomendação: request_changes
+    [error] app/config.js:2 — Possível senha hardcoded
+    [error] app/config.js:3 — Access key da AWS no código
+    [warning] Dockerfile:1 — Imagem base sem versão fixa (latest)
+    [warning] Dockerfile:1 — Dockerfile sem USER — rodará como root
+    [warning] Dockerfile:1 — Dockerfile sem HEALTHCHECK
+    [warning] main.tf:11 — CIDR aberto — acesso irrestrito
+    [info] - — Título não segue conventional commits: "update stuff"
+    ✓ risco high → request_changes
+    ✓ senha detectada em app/config.js:2 (arquivo e linha corretos)
+    ✓ access key AWS detectada
+    ✓ Dockerfile sem USER e sem HEALTHCHECK
+    ✓ FROM node:latest sinalizado
+    ✓ CIDR 0.0.0.0/0 em main.tf:11
+    ✓ título fora de conventional commits
+
+=== Teste 2: Analyze PR (diff limpo) ===
+  Findings: 0 | Risco: low | Recomendação: approve
+    ✓ nenhum finding → approve (sem falso positivo)
+
+=== Teste 2b: Analyze PR (CIDR citado em documentação não é finding) ===
+    ✓ sem falso positivo em .md (achado real no PR #12, corrigido)
+
+=== Teste 3: Detect Drift (plan JSON real com SG alterado no console) ===
+    aws_security_group.notifications · ingress.cidr_blocks: esperado ["10.0.0.0/16"] → atual ["0.0.0.0/0"]
+    - Identificar quem alterou e quando (CloudTrail: eventos Modify*/Authorize*/Revoke* nos recursos abaixo)
+    - Se a mudança manual for indevida: terraform apply (production) para restaurar o estado declarado -target=aws_security_group.notifications
+    - Se a mudança for legítima: incorporá-la ao código via PR (o plan deve ficar sem mudanças)
+    - Regra de SG alterada: revisar exposição e considerar SCP/Config Rule que bloqueie 0.0.0.0/0
+    ✓ drift detectado a partir do plan (não simulado)
+    ✓ só o atributo alterado é reportado (no-op ignorado)
+    ✓ remediação específica para SG
+    ✓ plan sem drift → hasDrift=false
+    ✓ sem plan → exemplo marcado como simulated
+
+=== Teste 4: Generate Runbook ===
+  Runbook: OOM kill no technova-notifications após deploy | severidade high | 5-15 minutos | 6 passos
+    1. Verificar status do serviço: docker ps -a --filter name=technova-notifications
+    2. Verificar logs recentes: docker logs --tail 50 technova-notifications
+    3. Confirmar OOM kill e consumo de memória: docker inspect -f '{{.State.OOMKilled}} {{.RestartCount}}' technova-notifications && docker stats --no-stream technova-notifications
+    4. Rollback para a última imagem estável: gh workflow run notifications-cd.yml -f action=deploy -f image_tag=<sha-anterior>
+    5. Reiniciar o serviço: docker restart technova-notifications
+    6. Validar o health check: curl -f http://localhost:3001/health
+    ✓ serviços separados por vírgula
+    ✓ passo específico de OOM
+    ✓ passo de rollback (cenário pós-deploy)
+    ✓ passos numerados em ordem
+    ✓ health check na porta do serviço
+
+✅ Testes locais OK!

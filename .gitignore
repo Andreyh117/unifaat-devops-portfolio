@@ -20,3 +20,6 @@ coverage/
 *.tfstate
 *.tfstate.*
 tfplan
+__pycache__/
+*.pyc
+.build/

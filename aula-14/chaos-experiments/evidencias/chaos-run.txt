@@ -1,0 +1,36 @@
+### Setup
+api: {"status":"ok","service":"technova-api","timestamp":"2026-12-11T01:33:04.415Z","version":"2.0.0","commit":"local"}
+notifications: {"status":"healthy","service":"technova-notifications","version":"1.0.0","commit":"local","timestamp":"2026-12-11T01:33:04.427Z","uptime":5.799700798}
+
+### Experimento 1 — Container Kill + Recovery (hipótese: RTO < 30 s)
+Restart policy: unless-stopped
+1a) docker kill (SIGKILL pelo daemon)
+  Hora da falha: 22:33:04.602
+  Estado 3 s depois: exited (restarts=0)
+  -> Não voltou sozinho: o Docker trata 'docker kill' como parada manual e a policy
+     unless-stopped NÃO reinicia. Recuperação exige ação humana:
+  'docker compose start' até HTTP 200: 822 ms
+1b) crash real do processo node (kill -9, como um OOM kill ou exceção fatal)
+  Hora da falha: 22:33:08.899
+  Health logo após o kill: HTTP 000
+  Hora da recuperação: 22:33:09.777
+  RTO (crash do processo -> HTTP 200): 879 ms  | RestartCount: 0 -> 1
+
+### Experimento 2 — Degradação Graceful (notifications parado)
+  notifications /health: HTTP 000
+  POST /orders -> {"id":"order-1796952790143-us7p33","product":"Teste Resilience","quantity":1,"customerEmail":"cliente@technova.com","status":"created","createdAt":"2026-12-11T01:33:10.143Z","notificationSent":false}
+HTTP 201 em 2.023917s
+  GET /orders (pedido gravado?): Teste Resilience
+  notifications restaurado em 262 ms
+  POST /orders após restaurar -> {"id":"order-1796952792803-utsb5l","product":"Pos restauracao","quantity":1,"customerEmail":"cliente@technova.com","status":"created","createdAt":"2026-12-11T01:33:12.803Z","notificationSent":true}
+
+### Experimento 3 — Full System Kill + Recovery (hipótese: RTO < 60 s)
+  Kill: 22:33:12.842
+  RECOVERED: 22:33:14.205
+  notifications 200 em 1117 ms | api 200 em 1363 ms | primeiro: technova-notifications
+  RTO total: 1363 ms
+
+### Estado final
+SERVICE                  STATUS
+technova-api             Up Less than a second (health: starting)
+technova-notifications   Up Less than a second (health: starting)
