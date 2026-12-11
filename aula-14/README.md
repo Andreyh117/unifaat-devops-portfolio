@@ -25,6 +25,18 @@
 
 Evidências: [screenshots/01-chaos-experiments.png](screenshots/01-chaos-experiments.png) · [saída bruta](chaos-experiments/evidencias/chaos-run.txt)
 
+### Branch protection da `main`
+
+- 1 aprovação obrigatória e revisão do CODEOWNER.
+- Aprovações antigas descartadas a cada push.
+- Checks obrigatórios `AI Review (quality gate)` e `Conventional Commits`, com a branch atualizada.
+- Conversas resolvidas antes do merge.
+- Sem force-push e sem exclusão da branch.
+
+Evidência: [screenshots/03-branch-protection.png](screenshots/03-branch-protection.png). Com os 3 checks verdes, o [PR #12](https://github.com/Andreyh117/unifaat-devops-portfolio/pull/12) ficou `BLOCKED / REVIEW_REQUIRED` até haver uma aprovação.
+
+> Este portfólio tem um único dono, e o GitHub não deixa o autor aprovar o próprio PR. Por isso `enforce_admins` está desligado e o merge foi feito com bypass de administrador, registrado no histórico do PR. Num time, o revisor seria outra pessoa, e o bypass ficaria desligado.
+
 ## Parte 2 — DevOps Guardian (Bedrock Agent)
 
 | Caminho | Papel |
@@ -38,6 +50,8 @@ Evidências: [screenshots/01-chaos-experiments.png](screenshots/01-chaos-experim
 | [`bedrock-agent/knowledge-base/`](bedrock-agent/knowledge-base/) | Padrões, histórico de incidentes (com os achados do Game Day) e políticas de deploy |
 | [`../.github/workflows/devops-agent-review.yml`](../.github/workflows/devops-agent-review.yml) | Review em cada PR: Bedrock Agent ou fallback local com a mesma Lambda |
 
-Evidências: [screenshots/02-test-local.png](screenshots/02-test-local.png) · [saída do test_local](bedrock-agent/evidencias/test_local-output.txt)
+Evidências: [screenshots/02-test-local.png](screenshots/02-test-local.png) · [saída do test_local](bedrock-agent/evidencias/test_local-output.txt) · review real no [PR #12](https://github.com/Andreyh117/unifaat-devops-portfolio/pull/12) ([screenshots/04-pr-devops-guardian.png](screenshots/04-pr-devops-guardian.png))
+
+Na primeira execução real, o agente apontou 10 falsos positivos (`0.0.0.0/0` citado em `.md`/`.txt`). Corrigi a regra no próprio PR: na rodada seguinte, sobraram só 3 avisos no código do agente, que menciona o CIDR de propósito. Detalhes no [DESIGN.md](bedrock-agent/DESIGN.md#estado-no-learner-lab-10122026).
 
 > **Bedrock no Learner Lab:** a role `voclabs` desta conta recebe `AccessDeniedException` em `bedrock:ListFoundationModels`. Por isso o agente **não foi implantado** (só `terraform validate`), e o workflow de review roda no **fallback local**, comentando no PR com a mesma Lambda `analyze_pr`.
