@@ -14,3 +14,9 @@ Thumbs.db
 # Build
 dist/
 build/
+# Artefatos de teste e Terraform
+coverage/
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan

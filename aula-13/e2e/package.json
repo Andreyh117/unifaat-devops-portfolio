@@ -1,0 +1,14 @@
+{
+  "name": "technova-e2e",
+  "private": true,
+  "scripts": {
+    "test": "jest --runInBand"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testTimeout": 15000
+  },
+  "dependencies": {
+    "jest": "^29.7.0"
+  }
+}

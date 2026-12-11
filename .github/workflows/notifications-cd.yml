@@ -1,0 +1,139 @@
+name: CD — technova-notifications
+
+# Deploy contínuo: CI verde na main -> staging -> health check -> production -> health check.
+# Manual: rollback/redeploy de uma tag (image_tag) ou destroy dos dois ambientes.
+on:
+  workflow_run:
+    workflows: ["CI — technova-notifications"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'deploy (redeploy/rollback) ou destroy'
+        type: choice
+        options: [deploy, destroy]
+        default: deploy
+      image_tag:
+        description: 'Tag no ECR (ex.: sha-abc1234). Vazio = sha do commit atual'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notifications-cd
+  cancel-in-progress: false
+
+env:
+  IMAGE_NAME: technova-notifications
+  AWS_REGION: us-east-1
+  TF_DIR: aula-13/terraform/notifications
+
+jobs:
+  resolve:
+    name: Resolver imagem
+    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
+      || (github.event_name == 'workflow_dispatch' && inputs.action == 'deploy')
+    outputs:
+      image: ${{ steps.img.outputs.image }}
+    steps:
+      - name: Configurar credenciais AWS (Learner Lab)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Imagem a implantar (tag imutável, conferida no ECR)
+        id: img
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          TAG="${INPUT_TAG:-sha-${RUN_SHA::7}}"
+          aws ecr describe-images --repository-name "$IMAGE_NAME" --image-ids imageTag="$TAG" >/dev/null \
+            || { echo "::error::Tag $TAG não existe no ECR"; exit 1; }
+          REGISTRY="$(aws sts get-caller-identity --query Account --output text).dkr.ecr.$AWS_REGION.amazonaws.com"
+          echo "image=$REGISTRY/$IMAGE_NAME:$TAG" >> "$GITHUB_OUTPUT"
+          echo "Imagem: \`$REGISTRY/$IMAGE_NAME:$TAG\`" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy ${{ matrix.env }}
+    needs: resolve
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 1        # staging primeiro; production só se staging passar
+      fail-fast: true
+      matrix:
+        env: [staging, production]
+    environment:
+      name: ${{ matrix.env }}
+      url: ${{ steps.out.outputs.health }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configurar credenciais AWS (Learner Lab)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - name: Terraform init + workspace ${{ matrix.env }}
+        working-directory: ${{ env.TF_DIR }}
+        run: |
+          terraform init -input=false
+          terraform workspace select -or-create "${{ matrix.env }}"
+      - name: Terraform apply (deploy imutável)
+        working-directory: ${{ env.TF_DIR }}
+        run: terraform apply -input=false -auto-approve -no-color -var="docker_image=${{ needs.resolve.outputs.image }}"
+      - name: Outputs
+        id: out
+        working-directory: ${{ env.TF_DIR }}
+        run: echo "health=$(terraform output -raw health_check_url)" >> "$GITHUB_OUTPUT"
+      - name: Health check (com retry)
+        env:
+          URL: ${{ steps.out.outputs.health }}
+        run: |
+          for i in $(seq 1 30); do
+            if R=$(curl -fsS --max-time 5 "$URL"); then
+              echo "Health check OK (${{ matrix.env }}) na tentativa $i: $R"
+              echo "**${{ matrix.env }}** — health OK: \`$R\`" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Tentativa $i/30 sem resposta; aguardando 10s"; sleep 10
+          done
+          echo "::error::Health check falhou em ${{ matrix.env }} ($URL)"; exit 1
+
+  destroy:
+    name: Destroy ${{ matrix.env }}
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'destroy'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        env: [production, staging]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configurar credenciais AWS (Learner Lab)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - name: Terraform destroy
+        working-directory: ${{ env.TF_DIR }}
+        run: |
+          terraform init -input=false
+          terraform workspace select -or-create "${{ matrix.env }}"
+          REGISTRY="$(aws sts get-caller-identity --query Account --output text).dkr.ecr.$AWS_REGION.amazonaws.com"
+          terraform destroy -input=false -auto-approve -no-color -var="docker_image=$REGISTRY/$IMAGE_NAME:sha-destroy"
