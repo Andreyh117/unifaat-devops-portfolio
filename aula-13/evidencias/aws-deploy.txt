@@ -1,0 +1,12 @@
+$ curl http://100.25.218.253:3001/health   # staging
+{"status":"healthy","service":"technova-notifications","version":"1.0.0","commit":"55285fe6a3139e251f733b7876683baf86a4003c","timestamp":"2026-12-11T01:29:22.059Z","uptime":175.135473448}
+
+$ curl http://18.215.157.156:3001/health   # production
+{"status":"healthy","service":"technova-notifications","version":"1.0.0","commit":"55285fe6a3139e251f733b7876683baf86a4003c","timestamp":"2026-12-11T01:29:22.424Z","uptime":53.097802058}
+
+$ aws ecr describe-images --repository-name technova-notifications
+sha-55285fe,latest	2026-12-10T22:24:18.233000-03:00
+
+$ aws ec2 describe-instances (Service=notifications)
+technova-notifications-staging	t3.micro	100.25.218.253	arn:aws:iam::012622847905:instance-profile/LabInstanceProfile
+technova-notifications-production	t3.micro	18.215.157.156	arn:aws:iam::012622847905:instance-profile/LabInstanceProfile

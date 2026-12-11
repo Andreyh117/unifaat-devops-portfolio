@@ -1,0 +1,27 @@
+# Donos de código: o GitHub pede a revisão deles automaticamente em PRs que tocam estes caminhos.
+# A última regra que casa vence, por isso as mais específicas ficam embaixo.
+
+# Padrão: tudo
+*                                   @Andreyh117
+
+# Docs
+*.md                                @Andreyh117
+
+# Infraestrutura (Terraform e pipelines)
+/aula-*/terraform/                  @Andreyh117
+/aula-13/terraform/                 @Andreyh117
+/.github/workflows/                 @Andreyh117
+/aula-*/docker-compose*.yml         @Andreyh117
+/aula-14/chaos-experiments/         @Andreyh117
+
+# Backend
+/aula-*/technova-api/               @Andreyh117
+/aula-13/technova-notifications/    @Andreyh117
+
+# Agente DevOps
+/aula-14/bedrock-agent/             @Andreyh117
+
+# Governança (mudanças aqui alteram as regras do próprio repositório)
+/.github/CODEOWNERS                 @Andreyh117
+/.github/pull_request_template.md   @Andreyh117
+/commitlint.config.js               @Andreyh117

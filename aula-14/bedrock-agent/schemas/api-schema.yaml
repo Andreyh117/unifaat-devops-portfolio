@@ -1,0 +1,151 @@
+openapi: 3.0.0
+info:
+  title: DevOps Guardian — Action Groups
+  version: 1.0.0
+  description: >
+    API dos 3 action groups do agente DevOps da TechNova (AWS Bedrock Agents).
+    Cada operação é atendida por uma Lambda em lambdas/<nome>/handler.py.
+paths:
+  /analyze-pr:
+    post:
+      operationId: analyzePullRequest
+      summary: Analisa o diff de um Pull Request
+      description: >
+        Recebe o diff unificado (git diff) e o título do PR e devolve findings de segurança,
+        boas práticas Docker/Terraform e conventional commits, com arquivo e linha.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [diff]
+              properties:
+                prNumber:
+                  type: string
+                  description: Número do PR
+                repoName:
+                  type: string
+                  description: Repositório no formato dono/nome
+                prTitle:
+                  type: string
+                  description: Título do PR (validado contra conventional commits)
+                diff:
+                  type: string
+                  description: Diff unificado do PR (truncado em 50 KB)
+      responses:
+        '200':
+          description: Resultado da análise
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  summary: {type: string}
+                  riskLevel: {type: string, enum: [low, medium, high]}
+                  recommendation: {type: string, enum: [approve, request_changes]}
+                  truncated: {type: boolean}
+                  findings:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type: {type: string, enum: [security, reliability, improvement, style]}
+                        severity: {type: string, enum: [error, warning, info]}
+                        file: {type: string}
+                        line: {type: integer}
+                        message: {type: string}
+                        suggestion: {type: string}
+  /detect-drift:
+    post:
+      operationId: detectDrift
+      summary: Detecta drift entre a infraestrutura real e a declarada
+      description: >
+        Recebe o JSON de um terraform plan -refresh-only (terraform show -json) e lista os
+        atributos alterados fora do Terraform, com passos de remediação.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                terraformDir:
+                  type: string
+                  description: "Diretório Terraform analisado (ex.: aula-13/terraform/notifications)"
+                environment:
+                  type: string
+                  description: Ambiente (staging ou production)
+                planJson:
+                  type: string
+                  description: Saída de terraform show -json do plan refresh-only
+      responses:
+        '200':
+          description: Relatório de drift
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  environment: {type: string}
+                  simulated: {type: boolean}
+                  hasDrift: {type: boolean}
+                  driftedResources:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        resourceType: {type: string}
+                        resourceName: {type: string}
+                        attribute: {type: string}
+                        expected: {type: string}
+                        actual: {type: string}
+                  remediationSteps:
+                    type: array
+                    items: {type: string}
+  /generate-runbook:
+    post:
+      operationId: generateRunbook
+      summary: Gera um runbook para um cenário de incidente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scenario]
+              properties:
+                scenario:
+                  type: string
+                  description: "Descrição do incidente (ex.: OOM kill no technova-notifications)"
+                severity:
+                  type: string
+                  enum: [critical, high, medium, low]
+                affectedServices:
+                  type: string
+                  description: Serviços afetados, separados por vírgula
+      responses:
+        '200':
+          description: Runbook gerado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  title: {type: string}
+                  severity: {type: string}
+                  estimatedTime: {type: string}
+                  escalation: {type: string}
+                  steps:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        order: {type: integer}
+                        action: {type: string}
+                        command: {type: string}
+                        expectedResult: {type: string}
+                        rollback: {type: string}
+                  prevention:
+                    type: array
+                    items: {type: string}
