@@ -113,6 +113,17 @@ print(f"  Findings: {len(b['findings'])} | Risco: {b['riskLevel']} | Recomendaç
 check(b['findings'] == [] and b['recommendation'] == 'approve', 'nenhum finding → approve (sem falso positivo)')
 print()
 
+print('=== Teste 2b: Analyze PR (CIDR citado em documentação não é finding) ===')
+DOC = '''diff --git a/docs/rede.md b/docs/rede.md
+--- /dev/null
++++ b/docs/rede.md
+@@ -0,0 +1,1 @@
++Nunca use 0.0.0.0/0 na porta 22.
+'''
+b = body(analyze.lambda_handler(make_event('pr-analyzer', '/analyze-pr', {'diff': DOC, 'prTitle': 'docs: rede'}), None))
+check(b['findings'] == [], 'sem falso positivo em .md (achado real no PR #12, corrigido)')
+print()
+
 print('=== Teste 3: Detect Drift (plan JSON real com SG alterado no console) ===')
 drift = load('detect_drift')
 plan = {'resource_drift': [{

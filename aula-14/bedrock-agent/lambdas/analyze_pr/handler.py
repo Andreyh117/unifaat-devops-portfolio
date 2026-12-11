@@ -27,6 +27,9 @@ SECURITY_PATTERNS = [
      'Restrinja ao CIDR necessário (ex.: IP do admin /32 ou SG de origem)'),
 ]
 
+# Onde um CIDR aberto é configuração de verdade (em .md/.txt é só texto: falso positivo)
+CODIGO = re.compile(r'(\.(tf|tfvars|ya?ml|json|js|ts|py|sh|hcl)$|(^|/)Dockerfile[^/]*$)')
+
 CONVENTIONAL = re.compile(
     r'^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([\w\-./ ]+\))?!?: .+')
 
@@ -64,7 +67,8 @@ def analyze(diff, pr_title=''):
         for numero, texto in linhas:
             for regex, msg, sugestao in SECURITY_PATTERNS:
                 if regex.search(texto):
-                    # 0.0.0.0/0 em egress é o padrão aceito; só alerta em ingress/cidr de entrada
+                    if msg.startswith('CIDR') and not CODIGO.search(arquivo):
+                        continue  # documentação/evidência citando 0.0.0.0/0 não é configuração
                     sev = 'warning' if msg.startswith('CIDR') else 'error'
                     findings.append({'type': 'security', 'severity': sev, 'file': arquivo,
                                      'line': numero, 'message': msg, 'suggestion': sugestao})

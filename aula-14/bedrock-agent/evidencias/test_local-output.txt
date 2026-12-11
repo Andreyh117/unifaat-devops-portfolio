@@ -20,6 +20,9 @@ $ cd aula-14/bedrock-agent && python test_local.py
   Findings: 0 | Risco: low | Recomendação: approve
     ✓ nenhum finding → approve (sem falso positivo)
 
+=== Teste 2b: Analyze PR (CIDR citado em documentação não é finding) ===
+    ✓ sem falso positivo em .md (achado real no PR #12, corrigido)
+
 === Teste 3: Detect Drift (plan JSON real com SG alterado no console) ===
     aws_security_group.notifications · ingress.cidr_blocks: esperado ["10.0.0.0/16"] → atual ["0.0.0.0/0"]
     - Identificar quem alterou e quando (CloudTrail: eventos Modify*/Authorize*/Revoke* nos recursos abaixo)
